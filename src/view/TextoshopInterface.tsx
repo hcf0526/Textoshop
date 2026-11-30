@@ -1,8 +1,9 @@
 import EditableTextField from './components/EditableTextField';
 import { useTopOffset } from './ChromeModel';
 import { copySelection, cutSelection, pasteIntoSelection } from './../model/EditActions';
-import { runJob, startJobForSelection } from './../model/PendingEdits';
+import { runJob, startJobForSelection, usePendingStore } from './../model/PendingEdits';
 import HistoryPanel from './components/HistoryPanel';
+import { SmudgePanel } from './components/SmudgePanel';
 
 import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Popover, PopoverContent, PopoverTrigger } from '@nextui-org/react';
 import { useEffect, useState } from 'react';
@@ -32,6 +33,7 @@ export default function TextoshopInterface(props: { children?: React.ReactNode }
   const t = useT();
   const selectedToolStr = useModelStore(state => state.selectedTool);
   const selectedTool = tools[selectedToolStr];
+  const tonePickerBusy = usePendingStore(state => state.tonePickerBusy);
   const textFields = useModelStore(state => state.textFields);
   const selectedTexts = useModelStore(state => state.selectedTexts);
   const setSelectedTexts = useModelStore(state => state.setSelectedTexts);
@@ -179,6 +181,9 @@ export default function TextoshopInterface(props: { children?: React.ReactNode }
     const toolCursorSvg = renderToString(selectedTool.getIcon());
     cursor = `url("data:image/svg+xml,${encodeURI(toolCursorSvg)}") ${selectedTool.getIconHotspot().x} ${selectedTool.getIconHotspot().y}, auto`;
   }
+  if (tonePickerBusy && selectedTool.name === "Tone Picker") {
+    cursor = "crosshair";
+  }
 
   const disableTools = useStudyStore(state => state.disableTools);
   // 菜单栏显示时内容整体下移
@@ -189,7 +194,7 @@ export default function TextoshopInterface(props: { children?: React.ReactNode }
   return (
     <>
       <div style={{ display: 'flex', flexDirection: 'row', height: '100vh', paddingTop: topOffset, background: '#F2EEF0' }}>
-        <div id="background" style={{ position: 'relative', display: 'flex', justifyContent: 'center', flexGrow: 4, cursor: cursor }}
+        <div id="background" className={tonePickerBusy && selectedTool.name === "Tone Picker" ? "tone-picker-busy" : undefined} style={{ position: 'relative', display: 'flex', justifyContent: 'center', flexGrow: 4, cursor: cursor }}
           onMouseDown={(e) => {
             // Deselect if we are clicking a div with id "background" or "mainTextField"
             if (e.target instanceof HTMLElement && (e.target.id === "background" || e.target.id === "mainTextField")) {
@@ -250,6 +255,7 @@ export default function TextoshopInterface(props: { children?: React.ReactNode }
                 if (selectedTexts.length > 0) {
                   // 结果写回发请求时标记的原文，等待期间可以点别处
                   const job = startJobForSelection(selectedTexts[0].selectionId);
+                  if (!job) return;
                   runJob(job, new TextDistributer(selectedTexts[0].text).execute(), 'Break into sentences');
                 }
               }}
@@ -259,6 +265,7 @@ export default function TextoshopInterface(props: { children?: React.ReactNode }
                 if (selectedTexts.length > 0) {
                   // 结果写回发请求时标记的原文，等待期间可以点别处
                   const job = startJobForSelection(selectedTexts[0].selectionId);
+                  if (!job) return;
                   runJob(job, new TextConsolidater(selectedTexts[0].text).execute(), 'Merge into one sentence');
                 }
               }}
@@ -272,6 +279,7 @@ export default function TextoshopInterface(props: { children?: React.ReactNode }
 
         <div style={{ position: 'absolute', right: 0, top: 0, paddingTop: 20 + topOffset, paddingRight: 20, paddingBottom: 20, display: 'flex', flexDirection: 'column', gap: 20, height: '100vh' }}>
           {!disableTonePicker && <TonePicker />}
+          {!disableTools && <SmudgePanel />}
           {!disableLayers && <LayerManager />}
           {!disableTools && <HistoryPanel style={{ flex: '1 1 0', minHeight: 150 }} />}
         </div>

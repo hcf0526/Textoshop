@@ -55,6 +55,7 @@ export function TextMergerMenu(props : {draggedElementId : string}) {
 
       // 标记被合并的句子，结果写回这一句，撤销点已在上面记过
       const job = startJob(hoveredEditor, hoveredSentence.slateRange, "other");
+      if (!job) return;
       runJob(job, new TextMerger({triggerText: draggedText, receiverText: hoveredText}).execute(operation), null);
     }
   }

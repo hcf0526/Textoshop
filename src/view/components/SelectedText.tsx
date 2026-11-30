@@ -37,6 +37,8 @@ export function SelectedText(props: { children: JSX.Element, id: string, style?:
     // 拖动调整长度时的目标字数，null 表示没有在拖动
     const [targetUnits, setTargetUnits] = useState<number | null>(null);
     const measureFrame = useRef(0);
+    const latestResizePointer = useRef<{ x: number, y: number } | null>(null);
+    const targetUnitsRef = useRef<number | null>(null);
     const t = useT();
     const startDragging = useViewModelStore(state => state.startDragging);
     const dragging = useViewModelStore(state => state.dragging);
@@ -198,6 +200,7 @@ export function SelectedText(props: { children: JSX.Element, id: string, style?:
                 if (textString.length > 0 && countUnits(textString) > 1) {
                     // 结果写回发请求时标记的原文，等待期间可以点别处
                     const job = startJobForSelection(props.leaf.selectionId);
+                    if (!job) return;
                     textReorganizer.cachedExecute(rotationMarkLevel).then(result => {
                         applyJob(job, result, 'Reorder');
                         setIsLoading(false);
@@ -209,11 +212,33 @@ export function SelectedText(props: { children: JSX.Element, id: string, style?:
                 }
             } else if (isResizing) {
                 setIsResizing(false);
-                cancelAnimationFrame(measureFrame.current);
-                if (targetUnits !== null && targetUnits !== tokenize(textString).tokens.length) {
+                const previousPointer = latestResizePointer.current;
+                const hasPendingMeasure = measureFrame.current !== 0;
+                latestResizePointer.current = { x: e.clientX, y: e.clientY };
+                let finalTargetUnits = targetUnitsRef.current;
+                const pointer = latestResizePointer.current;
+                if (measureFrame.current) {
+                    cancelAnimationFrame(measureFrame.current);
+                    measureFrame.current = 0;
+                }
+                if (pointer && (hasPendingMeasure || (previousPointer && (previousPointer.x !== pointer.x || previousPointer.y !== pointer.y)))) {
+                    const measuredUnits = measureResizeTarget(pointer.x, pointer.y);
+                    if (measuredUnits !== null) {
+                        finalTargetUnits = measuredUnits;
+                        targetUnitsRef.current = measuredUnits;
+                        setTargetUnits(measuredUnits);
+                    }
+                }
+                latestResizePointer.current = null;
+                if (finalTargetUnits !== null && finalTargetUnits !== tokenize(textString).tokens.length) {
                     // 结果写回发请求时标记的原文，等待期间可以点别处
                     const job = startJobForSelection(props.leaf.selectionId);
-                    textResizer.cachedExecute(targetUnits).then(result => {
+                    if (!job) {
+                        targetUnitsRef.current = null;
+                        setTargetUnits(null);
+                        return;
+                    }
+                    textResizer.cachedExecute(finalTargetUnits).then(result => {
                         setTemporaryText(result); // Useless in most cases except when the text remains the same
                         setTargetUnits(null);
                         applyJob(job, result, 'Resize');
@@ -225,36 +250,46 @@ export function SelectedText(props: { children: JSX.Element, id: string, style?:
                     });
                     setIsLoading(true);
                 } else {
+                    targetUnitsRef.current = null;
                     setTargetUnits(null);
                 }
             }
         }
 
+        const measureResizeTarget = (clientX: number, clientY: number): number | null => {
+            const paragraph = seHandleRef.current?.closest('[data-slate-node="element"]') as HTMLElement | null;
+            if (!paragraph) return null;
+
+            const rect = paragraph.getBoundingClientRect();
+            const style = getComputedStyle(paragraph);
+            const padLeft = parseFloat(style.paddingLeft) || 0;
+            const padRight = parseFloat(style.paddingRight) || 0;
+            const padTop = parseFloat(style.paddingTop) || 0;
+            const lineHeight = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) || 16) * 1.2;
+            return measureTargetUnits({
+                before: getTextBefore(),
+                selection: temporaryText,
+                font: Utils.getCanvasFont(paragraph),
+                maxWidth: rect.width - padLeft - padRight,
+                pointerLine: Math.floor((clientY - rect.top - padTop) / lineHeight),
+                pointerX: clientX - rect.left - padLeft,
+            });
+        };
+
         const mouseMoveListener = (e: MouseEvent | React.MouseEvent) => {
             if (isResizing) {
-                // Calculate the new width of the selection
-                const seHandleRect = seHandleRef.current?.getBoundingClientRect();
-
-                // 用 Pretext 模拟段落排版，找出鼠标位置对应的字数，每帧最多算一次
-                const paragraph = seHandleRef.current?.closest('[data-slate-node="element"]') as HTMLElement | null;
-                if (seHandleRect && paragraph) {
-                    const clientX = e.clientX, clientY = e.clientY;
-                    cancelAnimationFrame(measureFrame.current);
+                latestResizePointer.current = { x: e.clientX, y: e.clientY };
+                if (!measureFrame.current) {
+                    // 多个鼠标事件合并到同一帧，只测量最新位置
                     measureFrame.current = requestAnimationFrame(() => {
-                        const rect = paragraph.getBoundingClientRect();
-                        const style = getComputedStyle(paragraph);
-                        const padLeft = parseFloat(style.paddingLeft) || 0;
-                        const padRight = parseFloat(style.paddingRight) || 0;
-                        const padTop = parseFloat(style.paddingTop) || 0;
-                        const lineHeight = parseFloat(style.lineHeight) || (parseFloat(style.fontSize) || 16) * 1.2;
-                        setTargetUnits(measureTargetUnits({
-                            before: getTextBefore(),
-                            selection: temporaryText,
-                            font: Utils.getCanvasFont(paragraph),
-                            maxWidth: rect.width - padLeft - padRight,
-                            pointerLine: Math.floor((clientY - rect.top - padTop) / lineHeight),
-                            pointerX: clientX - rect.left - padLeft,
-                        }));
+                        measureFrame.current = 0;
+                        const pointer = latestResizePointer.current;
+                        if (!pointer) return;
+                        const measuredUnits = measureResizeTarget(pointer.x, pointer.y);
+                        if (measuredUnits !== null) {
+                            targetUnitsRef.current = measuredUnits;
+                            setTargetUnits(measuredUnits);
+                        }
                     });
                 }
             } else if (isRotating) {
@@ -266,11 +301,15 @@ export function SelectedText(props: { children: JSX.Element, id: string, style?:
         window.addEventListener('mousemove', mouseMoveListener);
         window.addEventListener('keydown', keyDownListener);
         return () => {
+            if (measureFrame.current) {
+                cancelAnimationFrame(measureFrame.current);
+                measureFrame.current = 0;
+            }
             window.removeEventListener('mouseup', mouseUpListener);
             window.removeEventListener('mousemove', mouseMoveListener);
             window.removeEventListener('keydown', keyDownListener);
         }
-    }, [isResizing, isRotating, targetUnits, rotationMarkLevel, textString]);
+    }, [isResizing, isRotating, rotationMarkLevel, textString, temporaryText]);
 
     // 拖动预览，缩短时只显示前若干个词，拉长时用透明的填充文字撑开选区
     const tokenized = useMemo(() => tokenize(temporaryText), [temporaryText]);
@@ -398,6 +437,9 @@ export function SelectedText(props: { children: JSX.Element, id: string, style?:
             {!disableResizing && <div style={{ position: 'absolute', left: -3, width: 6, height: '100%', top: 0, background: 'transparent', cursor: 'ew-resize' }} onMouseDown={(ev) => {
                 ev.stopPropagation();
                 ev.preventDefault();
+                targetUnitsRef.current = null;
+                latestResizePointer.current = null;
+                setTargetUnits(null);
                 setIsResizing(true);
             }} />}
         </span>

@@ -1,5 +1,5 @@
 import { FaEyeDropper } from "react-icons/fa6";
-import { completeJob, failJob, startJob } from "../../PendingEdits";
+import { completeJob, failJob, setTonePickerBusy, startJob, usePendingStore } from "../../PendingEdits";
 import { useStudyStore } from "../../../study/StudyModel";
 import { useModelStore } from "../../Model";
 import { useUndoModelStore } from "../../UndoModel";
@@ -25,6 +25,11 @@ export class TonePickerTool extends ToolbarTool {
     }
 
     onTextSelected(event: ToolTextSelectionEvent): void {
+        if (usePendingStore.getState().tonePickerBusy) {
+            event.preventTextSelection = true;
+            return;
+        }
+
         const tone = useModelStore.getState().tone;
         const text = event.range.toString()
 
@@ -32,15 +37,18 @@ export class TonePickerTool extends ToolbarTool {
             // 吸取语气不改动文字，标记只用于显示闪烁与计时
             event.preventTextSelection = true;
             const job = startJob(event.editor, event.slateRange, this.getMarksClassname());
-            new TextTonePicker(text).execute(tone).then(result => {
+            if (!job) return;
+
+            setTonePickerBusy(true);
+            Promise.resolve().then(() => new TextTonePicker(text).execute(tone)).then(result => {
                 useUndoModelStore.getState().storeUndoState(TonePickerTool.getToolName());
                 useStudyStore.getState().logEvent("TONE_CHANGED", {source: "eyedropper", tone: tone});
                 useModelStore.getState().setTone(result);
                 completeJob(job);
-            }, (error) => {
+            }).catch((error) => {
                 console.error(error);
                 failJob(job);
-            });
+            }).finally(() => setTonePickerBusy(false));
         }
     }
 

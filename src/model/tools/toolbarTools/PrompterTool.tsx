@@ -32,6 +32,7 @@ export class PrompterTool extends ToolbarTool {
         useViewModelStore.getState().setPromptBoxValidatedCallback((prompt: string) => {
             // 把选区换成改写任务标记，随后清掉选区，结果写回原文
             const job = startJobForSelection(event.selectionid, this.getMarksClassname());
+            if (!job) return;
             useModelStore.getState().setSelectedTexts([]);
             runJob(job, new TextPrompter(selectedText, precedingText, followingText).execute(prompt), PrompterTool.getToolName());
         });

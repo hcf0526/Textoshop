@@ -3,7 +3,9 @@ import { runJob, startJob } from "../../PendingEdits";
 import { BsFillHandIndexThumbFill } from "react-icons/bs";
 import React from "react";
 import { TextSmudger } from "../promptTools/TextSmudger";
+import { useToolSettingsStore } from "../../ToolSettingsModel";
 
+// 涂抹强度在右侧的涂抹强度窗口调整，0 为微调用词，100 为整体重写
 export class SmudgeTool extends ToolbarTool {
     constructor() {
         super(SmudgeTool.getToolName());
@@ -31,14 +33,16 @@ export class SmudgeTool extends ToolbarTool {
         if (text.length > 1) {
             // 结果写回发请求时标记的原文，等待期间可以点别处或改写其他文字
             event.preventTextSelection = true;
+            const precedingText = event.precedingRange.toString();
+            const followingText = event.followingRange.toString();
+            const strength = useToolSettingsStore.getState().smudgeStrength;
             const job = startJob(event.editor, event.slateRange, this.getMarksClassname());
-            runJob(job, new TextSmudger(text).execute(), SmudgeTool.getToolName());
+            if (!job) return;
+            runJob(job, new TextSmudger(text, precedingText, followingText, strength).execute(), SmudgeTool.getToolName());
           }
     }
 
     static getToolName() : string {
         return "Smudge";
     }
-
-
 }

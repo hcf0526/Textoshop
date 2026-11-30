@@ -36,7 +36,8 @@ export class DrawTool extends ToolbarTool {
             // 结果写回发请求时标记的原文，等待期间可以点别处或改写其他文字
             event.preventTextSelection = true;
             const job = startJob(event.editor, event.slateRange, this.getMarksClassname());
-            runJob(job, new TextToneChanger(text, startingTone).execute(tone), DrawTool.getToolName());
+            if (!job) return;
+            runJob(job, new TextToneChanger(text, startingTone).cachedExecute(tone), DrawTool.getToolName());
           }
     }
 

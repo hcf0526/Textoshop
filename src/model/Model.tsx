@@ -70,6 +70,8 @@ export interface ExecutablePrompt {
     tools?: Array<ChatCompletionTool>
     json?: boolean,
     response_format?: {zodObject: z.ZodType, name: string}
+    temperature?: number
+    skipCache?: boolean // 每次都要新结果的请求，例如涂抹
 }
 
 export interface PromptResult {
@@ -164,20 +166,18 @@ function getInitialState() {
         [(tools[SelectionTool.getToolName()] = new SelectionTool()).name], 
         [(tools[DrawTool.getToolName()] = new DrawTool()).name], 
         [(tools[TonePickerTool.getToolName()] = new TonePickerTool()).name], 
-        [(tools[SmudgeTool.getToolName()] = new SmudgeTool()).name], 
+        [(tools[SmudgeTool.getToolName()] = new SmudgeTool()).name],
+        [(tools[RepairTool.getToolName()] = new RepairTool()).name],
+        [(tools[EraserTool.getToolName()] = new EraserTool()).name],
+        [(tools[PrompterTool.getToolName()] = new PrompterTool()).name],
+        // 英文语法工具，单复数与时态合为一组放在最后，长按按钮切换
         [
             (tools[PluralizerTool.getToolName()] = new PluralizerTool()).name,
-            (tools[SingularizerTool.getToolName()] = new SingularizerTool()).name
-        ], 
-        [
+            (tools[SingularizerTool.getToolName()] = new SingularizerTool()).name,
             (tools[PastTenseChangerTool.getToolName()] = new PastTenseChangerTool()).name,
             (tools[PresentTenseChangerTool.getToolName()] = new PresentTenseChangerTool()).name,
             (tools[FutureTenseChangerTool.getToolName()] = new FutureTenseChangerTool()).name
-        ],
-
-        [(tools[RepairTool.getToolName()] = new RepairTool()).name], 
-        [(tools[EraserTool.getToolName()] = new EraserTool()).name], 
-        [(tools[PrompterTool.getToolName()] = new PrompterTool()).name]
+        ]
     ]
 
     // 默认示例为中文组员催交消息，语气随意且消极，便于演示语气取色器与调整长度
@@ -245,7 +245,7 @@ async function runPrompt(executablePrompt: ExecutablePrompt): Promise<PromptResu
         const completion = openai.beta.chat.completions.parse({
             model: resolveModel(executablePrompt.model),
             messages: [{ role: 'user', content: executablePrompt.prompt }],
-            temperature: 0,
+            temperature: executablePrompt.temperature ?? 0,
             response_format: zodResponseFormat(executablePrompt.response_format.zodObject, executablePrompt.response_format.name)
         }, { signal })
 
@@ -270,7 +270,7 @@ async function runPrompt(executablePrompt: ExecutablePrompt): Promise<PromptResu
             model: resolveModel(executablePrompt.model),
             messages: [{ role: 'user', content: executablePrompt.prompt }],
             stream: true,
-            temperature: 0,
+            temperature: executablePrompt.temperature ?? 0,
             response_format: useJsonFormat ? { "type": "json_object" } : undefined,
         }, { signal });
 
@@ -326,7 +326,8 @@ export const useModelStore = create<ModelState & ModelAction>()((set, get) => ({
             !!executablePrompt.json,
             executablePrompt.response_format?.name ?? null,
         ]);
-        return cachedRequest(key, () => runPrompt(executablePrompt)).catch((error) => {
+        const request = executablePrompt.skipCache ? runPrompt(executablePrompt) : cachedRequest(key, () => runPrompt(executablePrompt));
+        return request.catch((error) => {
             // 请求失败时停止选区的闪烁，再把错误抛给调用方
             console.error(error);
             set((state) => ({ selectedTexts: state.selectedTexts.map(t => t.isLoading ? { ...t, isLoading: false } : t) }));

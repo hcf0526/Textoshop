@@ -1,7 +1,7 @@
 import { Button, Divider, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Kbd, Tooltip } from "@nextui-org/react";
 import { useTopOffset } from '../ChromeModel';
-import { useEffect } from "react";
-import { IoIosArrowDown, IoIosUndo, IoMdCheckmark } from "react-icons/io";
+import { useEffect, useRef, useState } from "react";
+import { IoIosUndo, IoMdCheckmark } from "react-icons/io";
 import { tools, useModelStore } from "../../model/Model";
 import { ToolbarTool } from "../../model/tools/toolbarTools/ToolbarTool";
 import { useUndoModelStore } from "../../model/UndoModel";
@@ -26,54 +26,71 @@ function isToolAvailable(tool: ToolbarTool, mainTextMostlyHan: boolean): boolean
   return !mainTextMostlyHan || tool.supportsMostlyHanText();
 }
 
+// 长按多久弹出同组工具列表，与绘图软件的工具组相同
+const LONG_PRESS_MS = 400;
+
+// 把同组的某个工具排到组内第一位，按钮随之显示该工具
+// 工具可用时同时选中，不可用时只切换按钮显示的工具，正文换成英文后即可使用
+function selectVariant(toolName: string, available: boolean) {
+  const toolOrder = useModelStore.getState().toolsOrderInToolbar;
+  const idx = toolOrder.findIndex((toolNames) => toolNames.includes(toolName));
+  const newToolOrder = [...toolOrder];
+  newToolOrder[idx] = [toolName, ...newToolOrder[idx].filter((name) => name !== toolName)];
+  useModelStore.getState().setToolOrderInToolbar(newToolOrder);
+  if (available) useModelStore.getState().setSelectedTool(toolName);
+}
+
 export function ToolbarButton(props: {tool: ToolbarTool, shortcutButton?: string, toolVariants: ToolbarTool[], mainTextMostlyHan?: boolean}) {
   const t = useT();
   const setSelectedTool = useModelStore(state => state.setSelectedTool);
   const selectedToolStr = useModelStore(state => state.selectedTool);
   const selectedTool = tools[selectedToolStr];
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pressTimer = useRef<number | null>(null);
 
   const isSelected = selectedTool === props.tool;
   const mainTextMostlyHan = props.mainTextMostlyHan ?? false;
   const isDisabled = !isToolAvailable(props.tool, mainTextMostlyHan);
+  const hasVariants = props.toolVariants.length > 1;
+  // 组内工具全部不可用时也能打开列表，查看并切换按钮显示的工具
+  const canOpenMenu = hasVariants;
 
   const size = 32;
 
+  const cancelPress = () => {
+    if (pressTimer.current !== null) {
+      window.clearTimeout(pressTimer.current);
+      pressTimer.current = null;
+    }
+  };
+  useEffect(() => cancelPress, []);
+
   return (<div style={{display: 'flex', flexDirection: 'row', marginBottom: 8}}>
-    <div style={{width: 10}}>
-    {props.toolVariants.length > 1  && <Dropdown>
-    <DropdownTrigger>
-      <Button isDisabled={isDisabled} isIconOnly size={"sm"} variant={"light"} style={{width: 10, minWidth: 10, height: size, minHeight: size}}>
-        <IoIosArrowDown style={{width: 8}} />
-      </Button>
-    </DropdownTrigger>
-    <DropdownMenu variant="flat" disabledKeys={props.toolVariants.filter(tool => !isToolAvailable(tool, mainTextMostlyHan)).map(tool => tool.name)}>
-      {props.toolVariants.map((tool) => {
-        return <DropdownItem textValue={t(tool.name)} key={tool.name} onClick={() => {
-          // Change the order of the tools to place this tool as the first one
-          const toolOrder = useModelStore.getState().toolsOrderInToolbar;
-          const idx = toolOrder.findIndex((toolNames) => toolNames.includes(tool.name));
-          const newToolOrder = [...toolOrder];
-          newToolOrder[idx] = [tool.name, ...newToolOrder[idx].filter((toolName) => toolName !== tool.name)];
-          useModelStore.getState().setToolOrderInToolbar(newToolOrder);
-          useModelStore.getState().setSelectedTool(tool.name);
-        }}>
-          <div style={{display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 5}}>
-          <div style={{width: 15}}>{props.tool.name === tool.name && <IoMdCheckmark/>}</div>
-            <div style={{width: 15}}>{tool.getIcon()}</div>
-            <span>{t(tool.name)}</span>
-          </div>
-          </DropdownItem>
-      })}
-    </DropdownMenu>
-  </Dropdown>}
-    </div>
-      <Tooltip showArrow delay={0} closeDelay={0} content={isDisabled ? <span>{t('Not available for Chinese text')}</span> : <span>
-      {t(props.tool.name)}
-      <Kbd style={{marginLeft: 10}}>{props.shortcutButton}</Kbd>
-    </span>} placement="right" offset={0}>
-        {/* 停用的按钮不响应鼠标，外层容器负责触发提示 */}
-        <div style={{display: 'flex'}}>
-        <Button 
+    <div style={{width: 10}} />
+      <Tooltip showArrow delay={0} closeDelay={0} isDisabled={menuOpen} placement="right" offset={0} content={
+        <div style={{display: 'flex', flexDirection: 'column', gap: 2}}>
+          <span>
+            {t(props.tool.name)}
+            {props.shortcutButton && <Kbd style={{marginLeft: 10}}>{props.shortcutButton}</Kbd>}
+          </span>
+          {isDisabled && <span style={{fontSize: 12, color: '#a1a1aa'}}>{t('Not available for Chinese text')}</span>}
+        </div>
+      }>
+        {/* 停用的按钮不响应鼠标，外层容器负责触发提示与长按 */}
+        <div style={{display: 'flex', position: 'relative'}}
+          onPointerDown={(e) => {
+            if (e.button !== 0 || !canOpenMenu) return;
+            cancelPress();
+            pressTimer.current = window.setTimeout(() => { pressTimer.current = null; setMenuOpen(true); }, LONG_PRESS_MS);
+          }}
+          onPointerUp={cancelPress}
+          onPointerLeave={cancelPress}
+          onContextMenu={(e) => {
+            if (!hasVariants) return;
+            e.preventDefault();
+            if (canOpenMenu) setMenuOpen(true);
+          }}>
+        <Button
     isDisabled={isDisabled}
     isIconOnly
     size={"sm"}
@@ -84,6 +101,29 @@ export function ToolbarButton(props: {tool: ToolbarTool, shortcutButton?: string
     }}>
         {props.tool.getIcon()}
       </Button>
+        {/* 右下角的小三角表示该按钮含多个工具 */}
+        {hasVariants && <span style={{position: 'absolute', right: 2, bottom: 2, width: 0, height: 0, pointerEvents: 'none',
+          borderLeft: '4px solid transparent', borderBottom: `4px solid ${isSelected ? 'black' : '#71717B'}`, opacity: isDisabled ? 0.5 : 1}} />}
+        {hasVariants && <Dropdown isOpen={menuOpen} onOpenChange={(open) => { if (!open) setMenuOpen(false); }} placement="right-start">
+          <DropdownTrigger>
+            <div style={{position: 'absolute', right: 0, top: 0, width: 1, height: 1}} />
+          </DropdownTrigger>
+          <DropdownMenu variant="flat" aria-label={t(props.tool.name)}
+            onAction={(key) => { setMenuOpen(false); selectVariant(String(key), isToolAvailable(tools[String(key)], mainTextMostlyHan)); }}>
+            {/* 不可用的工具也能切换为按钮显示的工具，灰色显示并注明原因 */}
+            {props.toolVariants.map((tool) => {
+              const available = isToolAvailable(tool, mainTextMostlyHan);
+              return <DropdownItem textValue={t(tool.name)} key={tool.name}
+                description={available ? undefined : t('Not available for Chinese text')}>
+                <div style={{display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 5, color: available ? undefined : '#a1a1aa'}}>
+                  <div style={{width: 15}}>{props.tool.name === tool.name && <IoMdCheckmark/>}</div>
+                  <div style={{width: 15}}>{tool.getIcon()}</div>
+                  <span>{t(tool.name)}</span>
+                </div>
+              </DropdownItem>;
+            })}
+          </DropdownMenu>
+        </Dropdown>}
         </div>
     </Tooltip>
     <div style={{width: 10, height: size, display: 'flex', flexDirection: 'row', alignItems: 'end'}}>
@@ -110,7 +150,8 @@ export function Toolbar() {
   const toolButtons = toolsOrderInToolbar.map((toolNames, idx) => {
     const tool = tools[toolNames[0]];
     toolKeyShortcuts.push(tool.name);
-    const toolVariants = [...toolNames].sort().map((toolName) => tools[toolName]);
+    // 同组工具按注册顺序列出，组内当前工具变化时列表顺序保持不变
+    const toolVariants = Object.keys(tools).filter((toolName) => toolNames.includes(toolName)).map((toolName) => tools[toolName]);
 
     return <ToolbarButton key={tool.name} tool={tool} shortcutButton={`${idx+1}`} toolVariants={toolVariants} mainTextMostlyHan={mainTextMostlyHan}/>
   });

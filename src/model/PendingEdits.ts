@@ -1,4 +1,4 @@
-import { BaseEditor, BaseRange, Editor, Node, Path, Text, Transforms } from 'slate';
+import { BaseEditor, BaseRange, Editor, Node, Path, Range, Text, Transforms } from 'slate';
 import { ReactEditor } from 'slate-react';
 import { create } from 'zustand';
 import { textFieldEditors, useModelStore } from './Model';
@@ -10,7 +10,7 @@ import { useUndoModelStore } from './UndoModel';
 // 等待期间原文被用户改动或删除时放弃结果，状态记为 modified
 // 每个任务结束后保留 5 秒，供请求计时器显示结果
 
-export type JobStatus = 'running' | 'success' | 'error' | 'modified';
+export type JobStatus = 'running' | 'success' | 'error' | 'modified' | 'unchanged';
 
 export interface Job {
     id: string
@@ -27,9 +27,14 @@ export const PENDING_KEYS = ['pendingId', 'pendingClassname'];
 
 interface PendingState {
     jobs: Record<string, Job>
+    tonePickerBusy: boolean
 }
 
-export const usePendingStore = create<PendingState>()(() => ({ jobs: {} }));
+export const usePendingStore = create<PendingState>()(() => ({ jobs: {}, tonePickerBusy: false }));
+
+export function setTonePickerBusy(tonePickerBusy: boolean) {
+    usePendingStore.setState({ tonePickerBusy });
+}
 
 let counter = 0;
 
@@ -52,10 +57,21 @@ export function isJobRunning(id: string | undefined): boolean {
     return !!id && usePendingStore.getState().jobs[id]?.status === 'running';
 }
 
-// 给编辑器里的一段文字打上标记，返回任务编号，文字为空时返回 null
+// 范围内有进行中的任务时返回 true
+// 新标记会覆盖旧标记，旧任务的结果将找不到原文，因此重叠时忽略新任务
+export function hasRunningJobIn(editor: SlateEditor, range: BaseRange): boolean {
+    for (const [, path] of Editor.nodes(editor, { at: range, match: (n: any) => Text.isText(n) && isJobRunning((n as any).pendingId) })) {
+        const overlap = Range.intersection(range, Editor.range(editor, path));
+        if (overlap && !Range.isCollapsed(overlap)) return true;
+    }
+    return false;
+}
+
+// 给编辑器里的一段文字打上标记，返回任务编号，文字为空或与进行中的任务重叠时返回 null
 export function startJob(editor: SlateEditor, range: BaseRange, className = 'pending'): string | null {
     const original = Editor.string(editor, range);
     if (original.length === 0) return null;
+    if (hasRunningJobIn(editor, range)) return null;
     const id = `job${Date.now().toString(36)}${(counter++).toString(36)}`;
     Transforms.setNodes(editor, { pendingId: id, pendingClassname: className } as any, { at: range, match: Text.isText, split: true });
     usePendingStore.setState((s) => ({ jobs: { ...s.jobs, [id]: { id, original, status: 'running', startedAt: Date.now() } } }));
@@ -119,6 +135,13 @@ export function completeJob(id: string | null) {
     if (!id || !isJobRunning(id)) return;
     unmark(id);
     finish(id, 'success');
+}
+
+// 请求成功但结果与原文相同，例如修复时没有需要修改的地方，不改动文字也不记撤销
+export function completeJobUnchanged(id: string | null) {
+    if (!id || !isJobRunning(id)) return;
+    unmark(id);
+    finish(id, 'unchanged');
 }
 
 export function failJob(id: string | null) {

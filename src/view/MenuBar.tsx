@@ -8,8 +8,10 @@ import { copySelection, cutSelection, hasSelection, pasteIntoSelection } from '.
 import { useModelStore } from '../model/Model';
 import { useUndoModelStore } from '../model/UndoModel';
 import { MENU_BAR_HEIGHT, useChromeStore } from './ChromeModel';
+import { PANEL_IDS, PANEL_TITLES, PanelId, usePanelStore } from './PanelModel';
+import { SmudgeTool } from '../model/tools/toolbarTools/SmudgeTool';
 
-// 顶部菜单栏，含文档、编辑、设置、关于四个菜单，以及文档标题、保存状态与当前账号
+// 顶部菜单栏，含文档、编辑、窗口、设置、关于五个菜单，以及文档标题与保存状态
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 const key = (k: string, shift = false) => isMac ? `${shift ? '⇧' : ''}⌘${k}` : `Ctrl+${shift ? 'Shift+' : ''}${k}`;
@@ -22,7 +24,6 @@ function formatTime(ms: number) {
 
 export default function MenuBar() {
     const t = useT();
-    const user = useAuthStore((s) => s.user);
     const logout = useAuthStore((s) => s.logout);
     const lang = useLanguageStore((s) => s.lang);
     const setLang = useLanguageStore((s) => s.setLang);
@@ -32,6 +33,7 @@ export default function MenuBar() {
     const canUndo = useUndoModelStore((s) => s.undoStack.length > 0);
     const canRedo = useUndoModelStore((s) => s.redoStack.length > 0);
     const selection = useModelStore((s) => s.selectedTexts.length > 0);
+    const panelVisible = usePanelStore((s) => s.visible);
     const [editingTitle, setEditingTitle] = useState(false);
     const [titleDraft, setTitleDraft] = useState('');
     const [notice, setNotice] = useState<string | null>(null);
@@ -93,6 +95,16 @@ export default function MenuBar() {
             case 'copy': return copySelection();
             case 'paste': return pasteIntoSelection();
         }
+    }
+
+    // 窗口菜单，切换小窗口的显示，打开涂抹强度时同时选中涂抹工具
+    function onWindowAction(k: React.Key) {
+        const panels = usePanelStore.getState();
+        if (k === 'reset') return panels.resetLayout();
+        const id = k as PanelId;
+        const visible = !panels.visible[id];
+        panels.setVisible(id, visible);
+        if (id === 'smudge' && visible) useModelStore.getState().setSelectedTool(SmudgeTool.getToolName());
     }
 
     function onSettingsAction(k: React.Key) {
@@ -166,6 +178,15 @@ export default function MenuBar() {
                 </DropdownSection>
             </DropdownMenu>)}
 
+            {menu('Window', <DropdownMenu aria-label={t('Window')} onAction={onWindowAction}>
+                <DropdownSection showDivider>
+                    {PANEL_IDS.map((id) => <DropdownItem key={id} endContent={panelVisible[id] ? '✓' : null}>{t(PANEL_TITLES[id])}</DropdownItem>)}
+                </DropdownSection>
+                <DropdownSection>
+                    <DropdownItem key="reset">{t('Reset layout')}</DropdownItem>
+                </DropdownSection>
+            </DropdownMenu>)}
+
             {menu('Settings', <DropdownMenu aria-label={t('Settings')} onAction={onSettingsAction}>
                 <DropdownSection showDivider>
                     <DropdownItem key="model">{t('Model settings')}</DropdownItem>
@@ -185,8 +206,8 @@ export default function MenuBar() {
                 <DropdownItem key="source" description="GitHub">{t('Source code')}</DropdownItem>
             </DropdownMenu>)}
 
-            {/* 文档标题，点击改名 */}
-            <div style={{ flex: 1, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            {/* 文档标题，点击改名，相对整个菜单栏居中，保存状态排在标题右侧 */}
+            <div style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', display: 'flex', alignItems: 'center' }}>
                 {editingTitle
                     ? <Input size="sm" autoFocus value={titleDraft} onValueChange={setTitleDraft} style={{ width: 260 }}
                         onBlur={commitTitle} onKeyDown={(e) => { if (e.key === 'Enter') commitTitle(); if (e.key === 'Escape') setEditingTitle(false); }} />
@@ -194,11 +215,11 @@ export default function MenuBar() {
                         style={{ fontSize: 14, fontWeight: 500, maxWidth: 360, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {current?.title ?? ''}
                     </button>}
-                {current && <span style={{ fontSize: 12, color: status === 'error' ? '#f31260' : '#a1a1aa', whiteSpace: 'nowrap' }}>{t(STATUS_TEXT[status])}</span>}
-                {notice && <span style={{ fontSize: 12, color: '#f31260', whiteSpace: 'nowrap' }}>{t(notice)}</span>}
+                <span style={{ position: 'absolute', left: '100%', marginLeft: 10, display: 'flex', gap: 10 }}>
+                    {current && <span style={{ fontSize: 12, color: status === 'error' ? '#f31260' : '#a1a1aa', whiteSpace: 'nowrap' }}>{t(STATUS_TEXT[status])}</span>}
+                    {notice && <span style={{ fontSize: 12, color: '#f31260', whiteSpace: 'nowrap' }}>{t(notice)}</span>}
+                </span>
             </div>
-
-            <span style={{ fontSize: 13, color: '#71717a' }}>{user}</span>
             <input ref={fileInput} type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={async (e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';

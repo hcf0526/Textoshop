@@ -1,8 +1,9 @@
-import { Card, CardBody, CardHeader } from "@nextui-org/react";
+import { CardBody } from "@nextui-org/react";
 import { useEffect, useRef } from "react";
 import { FaHistory } from "react-icons/fa";
 import { useT } from "../../i18n";
 import { useUndoModelStore } from "../../model/UndoModel";
+import { FloatingPanel } from "./FloatingPanel";
 
 // 历史记录面板，仿照绘图软件，每行一步操作，点击跳到该步
 // 第 0 行为打开时的状态，当前步高亮，可重做的步显示为灰色
@@ -33,10 +34,7 @@ export default function HistoryPanel(props: { style?: React.CSSProperties }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [undoMeta.length, redoMeta.length]);
 
-  return <Card style={{ width: 250, ...props.style }}>
-    <CardHeader>
-      <span style={{ fontWeight: 600 }}>{t('History')}</span>
-    </CardHeader>
+  return <FloatingPanel id="history" fill style={props.style}>
     <CardBody style={{ margin: 0, padding: '0 0 8px 0', minHeight: 0 }}>
       <div ref={listRef} style={{ overflowY: 'auto', height: '100%' }}>
         {rows.map((row, index) => {
@@ -57,5 +55,5 @@ export default function HistoryPanel(props: { style?: React.CSSProperties }) {
         })}
       </div>
     </CardBody>
-  </Card>;
+  </FloatingPanel>;
 }

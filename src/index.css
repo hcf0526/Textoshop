@@ -154,3 +154,7 @@ body {
 .layer-tag.layer-always-visible {
   border-bottom: 2px solid var(--layer-color);
 }
+.tone-picker-busy,
+.tone-picker-busy * {
+  cursor: crosshair !important;
+}

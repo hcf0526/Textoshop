@@ -1,4 +1,4 @@
-import { Card, CardBody, CardHeader, Divider, Input, Slider } from "@nextui-org/react";
+import { CardBody, Input, Slider } from "@nextui-org/react";
 import chroma from "chroma-js";
 import React, { useEffect, useMemo, useState } from "react";
 import { useModelStore } from "../../model/Model";
@@ -6,6 +6,7 @@ import { runJob, startJobForSelection } from "../../model/PendingEdits";
 import { TextToneChanger } from "../../model/tools/promptTools/TextToneChanger";
 import { useStudyStore } from "../../study/StudyModel";
 import { useT } from "../../i18n";
+import { FloatingPanel } from "./FloatingPanel";
 
 export function TonePicker() {
   const t = useT();
@@ -46,20 +47,23 @@ export function TonePicker() {
     const hue = Math.atan2(-dy, -dx) * (360 / (Math.PI * 2))
     const dist = Math.sqrt(dx * dx + dy * dy);
 
-    const s = (Math.min(dist, 0.5) / 0.5);
-
-    const rgb = dist > 0.5 ? [255, 255, 255] : chroma.hsv(hue, s, 1).rgb();
+    const radius = Math.min(dist, 0.5) / 0.5;
+    if (radius < 0.001) return [127.5, 127.5, 127.5];
+    const hueColor = chroma.hsv(hue, 1, 1);
+    const rgb = chroma.mix(chroma(127.5, 127.5, 127.5), hueColor, radius, 'rgb').rgb();
 
     return [Math.round(rgb[0] / 255 * nToneValues) / nToneValues * 255, Math.round(rgb[1] / 255 * nToneValues) / nToneValues * 255, Math.round(rgb[2] / 255 * nToneValues) / nToneValues * 255];
   }
 
   function getWheelPositionFromColor(r: number, g: number, b: number, width: number, height: number) {
-    const hsv = chroma(r / 255, g / 255, b / 255).hsv();
-    const angle = hsv[0] / 360 * 2 * Math.PI;
-    const dist = hsv[1];
+    const hsv = chroma(r, g, b).hsv();
+    const hue = Number.isFinite(hsv[0]) ? hsv[0] : 0;
+    const angle = hue / 360 * 2 * Math.PI;
+    const distanceFromNeutral = Math.max(Math.abs(r - 127.5), Math.abs(g - 127.5), Math.abs(b - 127.5));
+    const radius = hsv[1] < 0.001 ? 0 : Math.max(0, Math.min(1, distanceFromNeutral / 127.5));
 
-    const x = -Math.cos(angle) * dist * 0.5 + 0.5;
-    const y = -Math.sin(angle) * dist * 0.5 + 0.5;
+    const x = -Math.cos(angle) * radius * 0.5 + 0.5;
+    const y = -Math.sin(angle) * radius * 0.5 + 0.5;
 
 
     return [x * width, y * height];
@@ -69,6 +73,7 @@ export function TonePicker() {
     if (selectedTexts.length === 1 && toneChanger) {
       // 结果写回发请求时标记的原文，选区保留，等待期间也可以点别处
       const job = startJobForSelection(selectedTexts[0].selectionId);
+      if (!job) return;
       runJob(job, toneChanger.cachedExecute(tone), 'Change tone');
     }
   }
@@ -130,12 +135,9 @@ export function TonePicker() {
 
 
   return (
-    <Card style={{ width: 250, minHeight: 451 }}>
-      <CardHeader>
-        <span style={{ fontWeight: 600 }}>{t('Tone picker')}</span>
-      </CardHeader>
-      <Divider />
-      <CardBody>
+    <FloatingPanel id="tonePicker" divider>
+      {/* 滑块拉到两端时圆点会超出边缘，内容区不裁剪也不滚动 */}
+      <CardBody style={{ overflow: 'visible' }}>
         <div style={{ display: 'flex', alignItems: 'center', flexDirection: 'column', gap: 10 }}>
           <div className={"group"} ref={wheelRef} style={{ position: 'relative', width: wheelSize, height: wheelSize }}
           
@@ -157,7 +159,7 @@ export function TonePicker() {
           }
           >
             <div style={{ position: 'absolute', borderRadius: '50%', transform: 'rotateZ(270deg)', inset: 0, background: 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)' }}></div>
-            <div style={{ position: 'absolute', borderRadius: '50%', transform: 'rotateZ(270deg)', inset: 0, background: 'radial-gradient(circle closest-side, rgb(255, 255, 255), transparent)' }}></div>
+            <div style={{ position: 'absolute', borderRadius: '50%', transform: 'rotateZ(270deg)', inset: 0, background: 'radial-gradient(circle closest-side, rgb(128, 128, 128), transparent)' }}></div>
             <div className={"group-[:not(:hover)]:invisible"} style={{ position: 'absolute', left: 0, top: 0, width: wheelSize, height: wheelSize, pointerEvents: 'none', userSelect: 'none' }}>
               <svg width={wheelSize} height={wheelSize} xmlns="http://www.w3.org/2000/svg">
                 <defs>
@@ -180,7 +182,7 @@ export function TonePicker() {
             }
           </div>
           {tone.map((toneSpace, i) => <div key={i} >
-            <div style={{ display: 'flex', flexDirection: 'row', textAlign: 'right', justifyContent: 'space-between', gap: 30 }}>
+            <div style={{ display: 'flex', flexDirection: 'row', textAlign: 'right', justifyContent: 'space-between', gap: 12 }}>
               {/* 语气形容词只在显示时翻译，存储值保持英文，用户改写后按输入原样保存并用于提示词 */}
               <Input size="sm" value={t(toneSpace.lowAdjective)} onValueChange={(e) => {
                 tone[i].lowAdjective = e;
@@ -211,6 +213,6 @@ export function TonePicker() {
           )}
         </div>
       </CardBody>
-    </Card>
+    </FloatingPanel>
   )
 }

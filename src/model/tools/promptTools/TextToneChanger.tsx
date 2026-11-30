@@ -1,4 +1,5 @@
 import { useStudyStore } from "../../../study/StudyModel";
+import { cachedRequest } from "../../PromptCache";
 import { ToneLevel, useModelStore } from "../../Model";
 import { PromptParserUtils } from "../../utils/PromptParserUtils";
 import { TextUtils } from "../../utils/TextUtils";
@@ -11,6 +12,14 @@ export class TextToneChanger extends PromptTool<string, ToneLevel[], string> {
         super(originalText);
         this.initialTone = initialTone;
         this.cache.set(JSON.stringify(initialTone), originalText);
+    }
+
+    override cachedExecute(newTone: ToneLevel[]): Promise<string> {
+        const cacheKey = JSON.stringify(["tone-change", this.input, this.initialTone, newTone]);
+        return cachedRequest(cacheKey, () => this.execute(newTone)).then((result) => {
+            this.cache.set(JSON.stringify(newTone), result);
+            return result;
+        });
     }
 
     execute(newTone: ToneLevel[]): Promise<string> {
@@ -41,14 +50,13 @@ export class TextToneChanger extends PromptTool<string, ToneLevel[], string> {
 
         return useModelStore.getState().executePrompt({ prompt: prompt + "\nKeep the same language as the original text.\nRespond with a JSON object with the property 'sentence'", json: true }).then(result => {
             //const newText = TextUtils.getFittingString(result.result, text);
-            try {
-                const sentenceObject = PromptParserUtils.parseJSON(result.result);
-                const newText = TextUtils.getFittingString(sentenceObject.sentence, text);
-                return newText;
-            } catch (e) {
-                console.error("Error while parsing JSON", e);
+            // 格式异常时报错，任务记为失败，避免把原文当作改写结果
+            const sentenceObject = PromptParserUtils.parseJSON(result.result);
+            const sentence = sentenceObject?.sentence;
+            if (typeof sentence !== "string" || sentence.trim().length === 0) {
+                throw new Error("Tone change result must contain a non-empty sentence");
             }
-            return this.input;
+            return TextUtils.getFittingString(sentence, text);
         });
     }
 }

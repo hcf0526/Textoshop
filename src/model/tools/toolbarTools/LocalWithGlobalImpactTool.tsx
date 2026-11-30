@@ -34,6 +34,7 @@ export class LocalWithGlobalImpactTool extends ToolbarTool {
                 // 标记整句，结果写回这一句，等待期间可以点别处或改写其他文字
                 event.preventTextSelection = true;
                 const job = startJob(event.editor, sentenceSlateRange, this.getMarksClassname());
+                if (!job) return;
                 runJob(job, this.executeLocalWithGlobalImpactModification(startText, text, endText), this.name);
               }
         }

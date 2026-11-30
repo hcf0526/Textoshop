@@ -1,5 +1,5 @@
 import React from "react";
-import { runJob, startJob } from "../../PendingEdits";
+import { applyJob, completeJobUnchanged, failJob, startJob } from "../../PendingEdits";
 import { MdHealing } from "react-icons/md";
 import { TextRepair } from "../promptTools/TextRepair";
 import { ToolTextSelectionEvent, ToolbarTool } from "./ToolbarTool";
@@ -28,7 +28,15 @@ export class RepairTool extends ToolbarTool {
             // 结果写回发请求时标记的原文，等待期间可以点别处或改写其他文字
             event.preventTextSelection = true;
             const job = startJob(event.editor, event.slateRange, this.getMarksClassname());
-            runJob(job, new TextRepair(text).execute(), RepairTool.getToolName());
+            if (!job) return;
+            // 结果与原文相同时提示无需修改，不改动文字也不记撤销
+            new TextRepair(text).execute().then((result) => {
+                if (result.trim() === text.trim()) completeJobUnchanged(job);
+                else applyJob(job, result, RepairTool.getToolName());
+            }, (error) => {
+                console.error(error);
+                failJob(job);
+            });
           }
     }
 

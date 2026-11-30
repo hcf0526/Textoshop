@@ -66,6 +66,10 @@ export const zh: Record<string, string> = {
     'Tone Brush': '语气画笔',
     'Tone Picker': '语气取色器',
     'Smudge': '涂抹',
+    'Smudge strength': '涂抹强度',
+    'Window': '窗口',
+    'Reset layout': '重置布局',
+    'Close': '关闭',
     'Pluralizer': '改为复数',
     'Singularizer': '改为单数',
     'To Past Tense': '改为过去时',
@@ -112,6 +116,8 @@ export const zh: Record<string, string> = {
     'Polite': '礼貌',
     'Tone picker': '语气取色器',
     'Type your prompt here...': '输入提示词',
+    'Send': '发送',
+    'No changes needed': '无需修改',
 
     // 用户实验
     'Error: Make sure the URL is correct.': '网址错误',

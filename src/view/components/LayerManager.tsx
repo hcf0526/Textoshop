@@ -1,4 +1,5 @@
-import { Button, Card, CardBody, CardHeader, Divider, Tooltip } from "@nextui-org/react";
+import { Button, CardBody, Tooltip } from "@nextui-org/react";
+import { FloatingPanel } from "./FloatingPanel";
 import { NodeApi, NodeRendererProps, Tree } from "react-arborist";
 import { Editor, Node, Transforms } from "slate";
 import { HiearchicalLayer, useModelStore } from "../../model/Model";
@@ -124,11 +125,7 @@ export function LayerManager() {
   });
 
 
-  return (<Card style={{ width: 250, }}>
-    <CardHeader>
-      <span style={{ fontWeight: 600 }}>{t('Layers')}</span>
-    </CardHeader>
-    <Divider />
+  return (<FloatingPanel id="layers" divider>
     <CardBody style={{ margin: 0, padding: 0 }}>
       <div ref={ref} style={{ display: 'flex', flexDirection: 'column', maxHeight: '100%' }}>
         <Tree data={[...layers].reverse()}
@@ -248,5 +245,5 @@ export function LayerManager() {
         </div>
       </div>
     </CardBody>
-  </Card>);
+  </FloatingPanel>);
 }

@@ -27,7 +27,6 @@ export default function SettingsButton(props: { style?: React.CSSProperties }) {
 // 模型设置弹窗，保存大模型配置到当前账号，菜单栏与齿轮按钮都可以打开
 export function SettingsDialog() {
     const t = useT();
-    const user = useAuthStore((s) => s.user);
     const logout = useAuthStore((s) => s.logout);
     const save = useSettingsStore((s) => s.save);
     const apiKeySet = useSettingsStore((s) => s.apiKeySet);
@@ -73,10 +72,7 @@ export function SettingsDialog() {
     return <>
         <Modal isOpen={open} onOpenChange={setOpen} size="md">
             <ModalContent>
-                <ModalHeader style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingRight: 48 }}>
-                    <span>{t('Settings')}</span>
-                    <span style={{ fontSize: 14, fontWeight: 400, color: '#71717a' }}>{user}</span>
-                </ModalHeader>
+                <ModalHeader>{t('Settings')}</ModalHeader>
                 <ModalBody>
                     <span style={{ fontWeight: 800 }}>{t('Model settings')}</span>
                     <Input variant="faded" label={t('Base URL')} placeholder="https://api.openai.com/v1"

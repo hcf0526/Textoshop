@@ -1,9 +1,11 @@
-import { Button, Input } from "@nextui-org/react";
+import { Button, Textarea } from "@nextui-org/react";
 import React, { useCallback, useEffect, useState } from "react";
 import { IoSend } from "react-icons/io5";
 import { useModelStore } from "../../model/Model";
 import { useViewModelStore } from "../../model/ViewModel";
 import { useT } from "../../i18n";
+
+const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export function PromptBox() {
   const t = useT();
@@ -12,7 +14,7 @@ export function PromptBox() {
   const closePromptBox = useViewModelStore(state => state.closePromptBox);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [prompt, setPrompt] = useState("");
-  const inputRef = React.createRef<HTMLInputElement>();
+  const inputRef = React.createRef<HTMLTextAreaElement>();
 
 
   useEffect(() => {
@@ -38,6 +40,7 @@ export function PromptBox() {
   }, [selectedTexts]);
 
   const onSendPrompt = useCallback(() => {
+    if (prompt.trim().length === 0) return;
     const callback = useViewModelStore.getState().onPromptBoxValidated;
     if (callback) {
       callback(prompt);
@@ -52,7 +55,7 @@ export function PromptBox() {
 
   return (
     <div className="drop-shadow-xl" style={{ position: 'absolute', left: position.x, top: position.y, transform: 'translate(-50%, 0%)' }}>
-      <Input autoFocus ref={inputRef} variant="faded" value={prompt} onClick={(e) => {
+      <Textarea autoFocus ref={inputRef} variant="faded" value={prompt} minRows={1} maxRows={6} style={{ width: 300 }} onClick={(e) => {
         e.stopPropagation();
       }}
       onMouseDown={(e) => {
@@ -64,14 +67,17 @@ export function PromptBox() {
 
       onValueChange={(value) => setPrompt(value)}
 
+      // 回车换行，Ctrl+Enter 或 ⌘+Enter 发送，输入法选字期间的按键一律交给输入法
       onKeyDown={(e) => {
-        if (e.key === "Enter") {
+        if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
           onSendPrompt();
         }
       }}
 
       placeholder={t('Type your prompt here...')} endContent={
-        <Button size="sm" isIconOnly onClick={onSendPrompt}>
+        <Button size="sm" isIconOnly aria-label={t('Send')} title={isMac ? '⌘+Enter' : 'Ctrl+Enter'} onClick={onSendPrompt} style={{ alignSelf: 'flex-end' }}>
           <IoSend />
         </Button>
       } />
