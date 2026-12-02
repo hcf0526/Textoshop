@@ -1,7 +1,7 @@
-import { Button, Divider, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Kbd, Tooltip } from "@nextui-org/react";
-import { useTopOffset } from '../ChromeModel';
+import { Button, CardBody, Divider, Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Kbd, Tooltip } from "@nextui-org/react";
 import { useEffect, useRef, useState } from "react";
 import { IoIosUndo, IoMdCheckmark } from "react-icons/io";
+import { MdDragIndicator } from "react-icons/md";
 import { tools, useModelStore } from "../../model/Model";
 import { ToolbarTool } from "../../model/tools/toolbarTools/ToolbarTool";
 import { useUndoModelStore } from "../../model/UndoModel";
@@ -9,6 +9,7 @@ import { useT } from "../../i18n";
 import { Node } from "slate";
 import { isMostlyHan } from "../../model/utils/LengthMeasure";
 import { SelectionTool } from "../../model/tools/toolbarTools/SelectionTool";
+import { FloatingPanel } from "./FloatingPanel";
 
 // 正文是否以汉字为主，选择器返回布尔值，正文变化时只在结果改变后重渲染
 // textFields 未变时沿用上次结果，免得每次状态更新都重新分词
@@ -71,6 +72,8 @@ export function ToolbarButton(props: {tool: ToolbarTool, shortcutButton?: string
         <div style={{display: 'flex', flexDirection: 'column', gap: 2}}>
           <span>
             {t(props.tool.name)}
+            {/* 未实现的占位工具：未完成与工具名同行同字体 */}
+            {!props.tool.isImplemented() && <span style={{marginLeft: 8}}>{t('Not implemented yet')}</span>}
             {props.shortcutButton && <Kbd style={{marginLeft: 10}}>{props.shortcutButton}</Kbd>}
           </span>
           {isDisabled && <span style={{fontSize: 12, color: '#a1a1aa'}}>{t('Not available for Chinese text')}</span>}
@@ -119,6 +122,8 @@ export function ToolbarButton(props: {tool: ToolbarTool, shortcutButton?: string
                   <div style={{width: 15}}>{props.tool.name === tool.name && <IoMdCheckmark/>}</div>
                   <div style={{width: 15}}>{tool.getIcon()}</div>
                   <span>{t(tool.name)}</span>
+                  {/* 未实现的占位工具：未完成与工具名同行同字体，不再单独一行 */}
+                  {!tool.isImplemented() && <span>{t('Not implemented yet')}</span>}
                 </div>
               </DropdownItem>;
             })}
@@ -137,7 +142,6 @@ export function ToolbarButton(props: {tool: ToolbarTool, shortcutButton?: string
 export function Toolbar() {
   const t = useT();
   const setSelectedTool = useModelStore(state => state.setSelectedTool);
-  const topOffset = useTopOffset();
   const undoStack = useUndoModelStore(state => state.undoStack);
   const redoStack = useUndoModelStore(state => state.redoStack);
   const toolsOrderInToolbar = useModelStore(state => state.toolsOrderInToolbar);
@@ -189,8 +193,11 @@ export function Toolbar() {
     }
   }, []);
 
+  // 工具栏本身也是一个可停靠/浮动的小窗口：默认停靠左侧，顶部拖动标志拖出即浮动
   return (
-    <div className='drop-shadow-md' style={{ position: 'absolute', left: 20, top: 20 + topOffset, padding: 5, display: 'flex', flexDirection: 'column', alignItems: 'center', paddingBottom: 15, paddingTop: 15, background: 'white', borderRadius: 14 }}>
+    <FloatingPanel id="toolbar" fill compactHeader style={{ flex: '1 1 0', minHeight: 150 }}
+      header={<MdDragIndicator style={{ color: '#a1a1aa', fontSize: 18, margin: '0 auto' }} />}>
+      <CardBody style={{ padding: '10px 0 15px', display: 'flex', flexDirection: 'column', alignItems: 'center', overflow: 'visible' }}>
           {toolButtons}
           <Divider style={{marginBottom: 5}} />
           <Tooltip showArrow delay={0} closeDelay={0} content={t("Undo")} placement="right" offset={0}>
@@ -199,6 +206,7 @@ export function Toolbar() {
           <Tooltip showArrow delay={0} closeDelay={0} content={t("Redo")} placement="right" offset={0}>
             <Button isDisabled={redoStack.length === 0} style={{color: '#71717a', fontSize: 16}} isIconOnly size={"sm"} variant={"light"} onClick={() => useUndoModelStore.getState().redo()}><IoIosUndo style={{transform: 'scaleX(-1)'}}/></Button>
           </Tooltip>
-        </div>
+      </CardBody>
+    </FloatingPanel>
   )
 }

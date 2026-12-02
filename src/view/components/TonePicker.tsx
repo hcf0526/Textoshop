@@ -13,8 +13,19 @@ export function TonePicker() {
   const tone = useModelStore(state => state.tone);
   const setTone = useModelStore(state => state.setTone);
 
-  const wheelRef = React.createRef<HTMLDivElement>();
-  const wheelSize = 180;
+  const wheelRef = React.useRef<HTMLDivElement>(null);
+  // 色轮随窗口宽度缩放（PS 颜色面板的做法），坐标计算用实测宽度，避免窄窗口出现横向滚动条
+  const [wheelSize, setWheelSize] = useState(180);
+  useEffect(() => {
+    const el = wheelRef.current;
+    if (!el) return;
+    const observer = new ResizeObserver((entries) => {
+      const w = Math.round(entries[0].contentRect.width);
+      if (w > 0) setWheelSize(w);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const nToneValues = 10;
 
   const selectedTexts = useModelStore(state => state.selectedTexts);
@@ -139,7 +150,7 @@ export function TonePicker() {
       {/* 滑块拉到两端时圆点会超出边缘，内容区不裁剪也不滚动 */}
       <CardBody style={{ overflow: 'visible' }}>
         <div style={{ display: 'flex', alignItems: 'center', flexDirection: 'column', gap: 10 }}>
-          <div className={"group"} ref={wheelRef} style={{ position: 'relative', width: wheelSize, height: wheelSize }}
+          <div className={"group"} ref={wheelRef} style={{ position: 'relative', width: '100%', maxWidth: 180, aspectRatio: '1' }}
           
           onMouseDown={(e) => {
               if (wheelRef.current && e.button === 0) {
@@ -160,7 +171,7 @@ export function TonePicker() {
           >
             <div style={{ position: 'absolute', borderRadius: '50%', transform: 'rotateZ(270deg)', inset: 0, background: 'conic-gradient(red, yellow, lime, aqua, blue, magenta, red)' }}></div>
             <div style={{ position: 'absolute', borderRadius: '50%', transform: 'rotateZ(270deg)', inset: 0, background: 'radial-gradient(circle closest-side, rgb(128, 128, 128), transparent)' }}></div>
-            <div className={"group-[:not(:hover)]:invisible"} style={{ position: 'absolute', left: 0, top: 0, width: wheelSize, height: wheelSize, pointerEvents: 'none', userSelect: 'none' }}>
+            <div className={"group-[:not(:hover)]:invisible"} style={{ position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', pointerEvents: 'none', userSelect: 'none' }}>
               <svg width={wheelSize} height={wheelSize} xmlns="http://www.w3.org/2000/svg">
                 <defs>
                   <marker id="arrow" markerWidth="10" markerHeight="10" refX="3.5" refY="1.5" orient="auto" markerUnits="strokeWidth">
@@ -181,7 +192,7 @@ export function TonePicker() {
               <div className="drop-shadow-md" style={{ position: 'absolute', left: currentWheelPosition[0] - 8, top: currentWheelPosition[1] - 8, width: 16, height: 16, border: '3px solid white', borderRadius: '50%', background: currentWheelColor }}></div>
             }
           </div>
-          {tone.map((toneSpace, i) => <div key={i} >
+          {tone.map((toneSpace, i) => <div key={i} style={{ width: '100%' }} >
             <div style={{ display: 'flex', flexDirection: 'row', textAlign: 'right', justifyContent: 'space-between', gap: 12 }}>
               {/* 语气形容词只在显示时翻译，存储值保持英文，用户改写后按输入原样保存并用于提示词 */}
               <Input size="sm" value={t(toneSpace.lowAdjective)} onValueChange={(e) => {

@@ -158,3 +158,63 @@ body {
 .tone-picker-busy * {
   cursor: crosshair !important;
 }
+
+/* 停靠列内所有组件槽位一律去除投影与投影滤镜，杜绝主题阴影残留 */
+#dock-left [data-slot],
+#dock-right [data-slot] {
+  box-shadow: none !important;
+  filter: none !important;
+}
+/* 停靠列自身永不显示滚动条 */
+#dock-left,
+#dock-right {
+  scrollbar-width: none;
+}
+#dock-left::-webkit-scrollbar,
+#dock-right::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* PS 式细滚动条：透明轨道、圆角灰拇指，鼠标不在面板上时隐藏 */
+.panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+.panel-scroll:hover {
+  scrollbar-color: #c9c9cf transparent;
+}
+.panel-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.panel-scroll::-webkit-scrollbar-track,
+.panel-scroll::-webkit-scrollbar-corner {
+  background: transparent;
+}
+.panel-scroll::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 4px;
+}
+.panel-scroll:hover::-webkit-scrollbar-thumb {
+  background: #d9d9de;
+}
+.panel-scroll::-webkit-scrollbar-thumb:hover {
+  background: #a9a9b0;
+}
+/* 图层树自带滚动条，沿用同一样式但常驻显示 */
+.layer-tree {
+  scrollbar-width: thin;
+  scrollbar-color: #c9c9cf transparent;
+}
+.layer-tree::-webkit-scrollbar {
+  width: 8px;
+}
+.layer-tree::-webkit-scrollbar-track {
+  background: transparent;
+}
+.layer-tree::-webkit-scrollbar-thumb {
+  background: #c9c9cf;
+  border-radius: 4px;
+}

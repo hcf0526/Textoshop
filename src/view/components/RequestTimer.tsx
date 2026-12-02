@@ -31,6 +31,7 @@ const STATUS_STYLE: Record<Exclude<Job['status'], 'running'>, { text: string, ba
     error: { text: 'Request failed', background: '#fee7ef', color: '#f31260' },
     modified: { text: 'Text changed', background: '#fff4e5', color: '#b45309' },
     unchanged: { text: 'No changes needed', background: '#f4f4f5', color: '#52525b' },
+    notapplicable: { text: 'Not applicable to Chinese', background: '#f4f4f5', color: '#52525b' },
 };
 
 export default function RequestTimer() {

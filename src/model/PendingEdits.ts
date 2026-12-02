@@ -10,7 +10,7 @@ import { useUndoModelStore } from './UndoModel';
 // 等待期间原文被用户改动或删除时放弃结果，状态记为 modified
 // 每个任务结束后保留 5 秒，供请求计时器显示结果
 
-export type JobStatus = 'running' | 'success' | 'error' | 'modified' | 'unchanged';
+export type JobStatus = 'running' | 'success' | 'error' | 'modified' | 'unchanged' | 'notapplicable';
 
 export interface Job {
     id: string
@@ -144,6 +144,21 @@ export function completeJobUnchanged(id: string | null) {
     finish(id, 'unchanged');
 }
 
+// 请求成功但语法改动不适用于所选文字的语言，例如中文没有单复数与时态变化
+export function completeJobNotApplicable(id: string | null) {
+    if (!id || !isJobRunning(id)) return;
+    unmark(id);
+    finish(id, 'notapplicable');
+}
+
+// 模型判定改动不适用时抛出，runJob 据此显示「中文不适用」而非请求失败
+export class NotApplicableError extends Error {
+    constructor() {
+        super('Not applicable');
+        this.name = 'NotApplicableError';
+    }
+}
+
 export function failJob(id: string | null) {
     if (!id || !isJobRunning(id)) return;
     unmark(id);
@@ -155,6 +170,10 @@ export function runJob(id: string | null, request: Promise<string>, undoLabel: s
     return request.then(
         (text) => applyJob(id, text, undoLabel),
         (error) => {
+            if (error instanceof NotApplicableError) {
+                completeJobNotApplicable(id);
+                return false;
+            }
             console.error(error);
             failJob(id);
             return false;

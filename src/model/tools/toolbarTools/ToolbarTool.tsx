@@ -49,6 +49,11 @@ export class ToolbarTool {
         return true;
     }
 
+    // 工具是否已实现。占位工具返回 false，按钮仍可点击，悬停提示未完成，画布光标为禁用标志
+    isImplemented() : boolean {
+        return true;
+    }
+
     isSelectionOpaque() : boolean {
         return false; // By default, the selection is overlaid on top of the text, but for some effects, we might want it to be opaque
     }

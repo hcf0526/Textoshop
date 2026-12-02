@@ -7,8 +7,8 @@ import { useToolSettingsStore } from "../../ToolSettingsModel";
 
 // 涂抹强度在右侧的涂抹强度窗口调整，0 为微调用词，100 为整体重写
 export class SmudgeTool extends ToolbarTool {
-    constructor() {
-        super(SmudgeTool.getToolName());
+    constructor(name: string = SmudgeTool.getToolName()) {
+        super(name);
     }
 
     getMarksClassname() : string {
@@ -27,6 +27,11 @@ export class SmudgeTool extends ToolbarTool {
         return true;
     }
 
+    // 组内变体工具（概括、具体化）替换此方法即可换提示词，划选与强度逻辑共用
+    protected executeModification(text: string, precedingText: string, followingText: string, strength: number): Promise<string> {
+        return new TextSmudger(text, precedingText, followingText, strength).execute();
+    }
+
     onTextSelected(event: ToolTextSelectionEvent): void {
         const text = event.range.toString()
 
@@ -38,7 +43,7 @@ export class SmudgeTool extends ToolbarTool {
             const strength = useToolSettingsStore.getState().smudgeStrength;
             const job = startJob(event.editor, event.slateRange, this.getMarksClassname());
             if (!job) return;
-            runJob(job, new TextSmudger(text, precedingText, followingText, strength).execute(), SmudgeTool.getToolName());
+            runJob(job, this.executeModification(text, precedingText, followingText, strength), this.name);
           }
     }
 

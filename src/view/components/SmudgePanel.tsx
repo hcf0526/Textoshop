@@ -1,14 +1,17 @@
 import { CardBody, Slider } from "@nextui-org/react";
 import { useT } from "../../i18n";
 import { useModelStore } from "../../model/Model";
+import { AbstractorTool, ConcretizerTool } from "../../model/tools/toolbarTools/AbstractorTool";
 import { SmudgeTool } from "../../model/tools/toolbarTools/SmudgeTool";
 import { useToolSettingsStore } from "../../model/ToolSettingsModel";
 import { FloatingPanel } from "./FloatingPanel";
 
-// 涂抹强度，选中涂抹工具时显示，0 为微调用词，100 为整体重写
+// 涂抹组共用强度滑块：涂抹、模糊、锐化选中任一时显示，0 为微调用词，100 为整体重写
+const SMUDGE_GROUP_TOOLS = [SmudgeTool.getToolName(), AbstractorTool.getToolName(), ConcretizerTool.getToolName()];
+
 export function SmudgePanel() {
     const t = useT();
-    const isSmudgeSelected = useModelStore((s) => s.selectedTool === SmudgeTool.getToolName());
+    const isSmudgeSelected = useModelStore((s) => SMUDGE_GROUP_TOOLS.includes(s.selectedTool));
     const strength = useToolSettingsStore((s) => s.smudgeStrength);
     const setStrength = useToolSettingsStore((s) => s.setSmudgeStrength);
 

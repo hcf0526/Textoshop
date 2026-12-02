@@ -66,8 +66,9 @@ export const zh: Record<string, string> = {
     'Tone Brush': '语气画笔',
     'Tone Picker': '语气取色器',
     'Smudge': '涂抹',
-    'Smudge strength': '涂抹强度',
+    'Smudge strength': '强度',
     'Window': '窗口',
+    'Toolbar': '工具栏',
     'Reset layout': '重置布局',
     'Close': '关闭',
     'Pluralizer': '改为复数',
@@ -80,6 +81,18 @@ export const zh: Record<string, string> = {
     'Prompt': '提示词',
     'Undo': '撤销',
     'Redo': '重做',
+
+    // 工具栏占位工具，分组见 docs/新建功能.md
+    'Magic Wand': '魔棒',
+    'Style Stamp': '风格图章',
+    'Comment': '批注',
+    'Abstract': '模糊',
+    'Concretize': '锐化',
+    'Filler Remover': '冗词清除',
+    'Fill': '补写',
+    'Change Person': '切换人称',
+    'History Brush': '历史画笔',
+    'Not implemented yet': '未完成',
 
     // 右键菜单
     'Dropdown menu with shortcut': '右键菜单',
@@ -137,6 +150,7 @@ export const zh: Record<string, string> = {
 
     // 工具栏
     'Not available for Chinese text': '中文不适用',
+    'Not applicable to Chinese': '中文不适用',
 
     // 菜单栏与文档
     'Document': '文档',

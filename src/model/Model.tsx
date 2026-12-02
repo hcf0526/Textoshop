@@ -8,8 +8,10 @@ import { useStudyStore } from '../study/StudyModel';
 import { LAYER_COLOR_PALETTE } from '../view/components/LayerManager';
 import { openai, requestSignal, resolveModel } from './LLMConfig';
 import { cachedRequest } from './PromptCache';
+import { AbstractorTool, ConcretizerTool } from './tools/toolbarTools/AbstractorTool';
 import { DrawTool } from './tools/toolbarTools/DrawTool';
 import { EraserTool } from './tools/toolbarTools/EraserTool';
+import { CommentTool, FillerRemoverTool, FillTool, HistoryBrushTool, MagicWandTool, PersonChangerTool, StyleStampTool } from './tools/toolbarTools/PlaceholderTools';
 import { PluralizerTool, SingularizerTool } from './tools/toolbarTools/PluralizerTool';
 import { PrompterTool } from './tools/toolbarTools/PrompterTool';
 import { RepairTool } from './tools/toolbarTools/RepairTool';
@@ -162,22 +164,53 @@ export const tools : {[toolName: string]: ToolbarTool} = {}
 
 
 function getInitialState() {
+    // 工具栏固定 9 组，对应数字键 1 至 9，分组与组内顺序见 docs/新建功能.md 第 2.2 节。
+    // 未实现的工具为占位工具，仍可点击选中，悬停提示未完成，画布光标为禁用标志
     const toolsOrderInToolbar : string[][] = [
-        [(tools[SelectionTool.getToolName()] = new SelectionTool()).name], 
-        [(tools[DrawTool.getToolName()] = new DrawTool()).name], 
-        [(tools[TonePickerTool.getToolName()] = new TonePickerTool()).name], 
-        [(tools[SmudgeTool.getToolName()] = new SmudgeTool()).name],
-        [(tools[RepairTool.getToolName()] = new RepairTool()).name],
+        // 1 选择：选择、魔棒
+        [
+            (tools[SelectionTool.getToolName()] = new SelectionTool()).name,
+            (tools[MagicWandTool.getToolName()] = new MagicWandTool()).name
+        ],
+        // 2 画笔：语气画笔、风格图章
+        [
+            (tools[DrawTool.getToolName()] = new DrawTool()).name,
+            (tools[StyleStampTool.getToolName()] = new StyleStampTool()).name
+        ],
+        // 3 吸管：语气取色器、批注
+        [
+            (tools[TonePickerTool.getToolName()] = new TonePickerTool()).name,
+            (tools[CommentTool.getToolName()] = new CommentTool()).name
+        ],
+        // 4 涂抹：涂抹、概括、具体化
+        [
+            (tools[SmudgeTool.getToolName()] = new SmudgeTool()).name,
+            (tools[AbstractorTool.getToolName()] = new AbstractorTool()).name,
+            (tools[ConcretizerTool.getToolName()] = new ConcretizerTool()).name
+        ],
+        // 5 修复：修复语法、冗词清除
+        [
+            (tools[RepairTool.getToolName()] = new RepairTool()).name,
+            (tools[FillerRemoverTool.getToolName()] = new FillerRemoverTool()).name
+        ],
+        // 6 橡皮擦
         [(tools[EraserTool.getToolName()] = new EraserTool()).name],
-        [(tools[PrompterTool.getToolName()] = new PrompterTool()).name],
-        // 英文语法工具，单复数与时态合为一组放在最后，长按按钮切换
+        // 7 生成：提示词、补写
+        [
+            (tools[PrompterTool.getToolName()] = new PrompterTool()).name,
+            (tools[FillTool.getToolName()] = new FillTool()).name
+        ],
+        // 8 语法：单复数、三种时态、切换人称，长按按钮切换
         [
             (tools[PluralizerTool.getToolName()] = new PluralizerTool()).name,
             (tools[SingularizerTool.getToolName()] = new SingularizerTool()).name,
             (tools[PastTenseChangerTool.getToolName()] = new PastTenseChangerTool()).name,
             (tools[PresentTenseChangerTool.getToolName()] = new PresentTenseChangerTool()).name,
-            (tools[FutureTenseChangerTool.getToolName()] = new FutureTenseChangerTool()).name
-        ]
+            (tools[FutureTenseChangerTool.getToolName()] = new FutureTenseChangerTool()).name,
+            (tools[PersonChangerTool.getToolName()] = new PersonChangerTool()).name
+        ],
+        // 9 历史画笔
+        [(tools[HistoryBrushTool.getToolName()] = new HistoryBrushTool()).name]
     ]
 
     // 默认示例为中文组员催交消息，语气随意且消极，便于演示语气取色器与调整长度

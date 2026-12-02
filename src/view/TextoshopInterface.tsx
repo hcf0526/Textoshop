@@ -1,12 +1,13 @@
 import EditableTextField from './components/EditableTextField';
 import { useTopOffset } from './ChromeModel';
+import { DockSide, PanelId, usePanelStore } from './PanelModel';
 import { copySelection, cutSelection, pasteIntoSelection } from './../model/EditActions';
 import { runJob, startJobForSelection, usePendingStore } from './../model/PendingEdits';
 import HistoryPanel from './components/HistoryPanel';
 import { SmudgePanel } from './components/SmudgePanel';
 
 import { Dropdown, DropdownItem, DropdownMenu, DropdownTrigger, Popover, PopoverContent, PopoverTrigger } from '@nextui-org/react';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { renderToString } from 'react-dom/server';
 import { CgArrowsBreakeH, CgArrowsMergeAltH } from 'react-icons/cg';
 import { MdContentCopy, MdContentCut, MdContentPaste } from 'react-icons/md';
@@ -177,7 +178,10 @@ export default function TextoshopInterface(props: { children?: React.ReactNode }
 
   let cursor = "auto";
 
-  if (selectedTool.isIconAsCursor()) {
+  if (!selectedTool.isImplemented()) {
+    // 未实现的占位工具：画布光标显示禁用标志
+    cursor = "not-allowed";
+  } else if (selectedTool.isIconAsCursor()) {
     const toolCursorSvg = renderToString(selectedTool.getIcon());
     cursor = `url("data:image/svg+xml,${encodeURI(toolCursorSvg)}") ${selectedTool.getIconHotspot().x} ${selectedTool.getIconHotspot().y}, auto`;
   }
@@ -190,10 +194,46 @@ export default function TextoshopInterface(props: { children?: React.ReactNode }
   const topOffset = useTopOffset();
   const disableTonePicker = useStudyStore(state => state.disableTonePicker);
   const disableLayers = useStudyStore(state => state.disableLayers);
+  // 工具栏停靠在哪一侧、是否浮动，决定左/右栏是否渲染它以及画布让出的宽度
+  const dockWidth = usePanelStore(state => state.dockWidth);
+  const preview = usePanelStore(state => state.preview);
+  const order = usePanelStore(state => state.order);
+  const posMap = usePanelStore(state => state.pos);
+  const sideMap = usePanelStore(state => state.side);
+  const visibleMap = usePanelStore(state => state.visible);
+  const panelElements: Record<PanelId, React.ReactNode> = {
+    tonePicker: disableTonePicker ? null : <TonePicker />,
+    smudge: disableTools ? null : <SmudgePanel />,
+    layers: disableLayers ? null : <LayerManager />,
+    history: disableTools ? null : <HistoryPanel style={{ flex: '1 1 0', minHeight: 150 }} />,
+    toolbar: disableTools ? null : <Toolbar />,
+  };
+  // 按记录的顺序渲染该侧窗口：停靠的进列内流，浮动的仍挂在同一列但 fixed 脱流（保持实例不重挂载）
+  // 占位框只插到停靠窗口序列的预览位置
+  const columnNodes = (side: DockSide) => {
+    const nodes: React.ReactNode[] = [];
+    order[side].forEach((id) => {
+      if (sideMap[id] === side && visibleMap[id] && posMap[id] === null) nodes.push(<Fragment key={id}>{panelElements[id]}</Fragment>);
+    });
+    if (preview?.side === side) nodes.splice(preview.index, 0,
+      <div key="dock-preview" style={{ width: dockWidth[side], height: preview.height, flexShrink: 0, boxSizing: 'border-box', border: '2px dashed #006FEE', background: 'rgba(0, 111, 238, 0.08)' }} />);
+    order[side].forEach((id) => {
+      if (sideMap[id] === side && visibleMap[id] && posMap[id] !== null) nodes.push(<Fragment key={id}>{panelElements[id]}</Fragment>);
+    });
+    return nodes;
+  };
+  const dockedLeftCount = order.left.filter((id) => posMap[id] === null && sideMap[id] === 'left' && visibleMap[id]).length;
 
   return (
     <>
-      <div style={{ display: 'flex', flexDirection: 'row', height: '100vh', paddingTop: topOffset, background: '#F2EEF0' }}>
+      <div style={{ display: 'flex', flexDirection: 'row', height: '100vh', paddingTop: topOffset, paddingLeft: dockedLeftCount > 0 ? dockWidth.left : 0, paddingRight: dockWidth.right, background: '#F2EEF0' }}>
+        {/* 左侧停靠栏：面板贴屏幕边缘（PS 做法），组间留 6px 间隙；整列不滚动，窗口放不下时各自压缩 */}
+        {/* 工具栏浮动时列宽收为 0 但保持挂载，避免浮动窗口重挂载丢失拖动状态 */}
+        {(order.left.some((id) => sideMap[id] === 'left' && visibleMap[id]) || preview?.side === 'left') && (
+        <div id="dock-left" className="panel-scroll" style={{ position: 'absolute', left: 0, top: 0, padding: '6px 0', paddingTop: topOffset + 6, width: dockedLeftCount > 0 ? dockWidth.left : 0, display: 'flex', flexDirection: 'column', gap: 6, height: '100vh', boxSizing: 'border-box', overflow: 'hidden', zIndex: 40, background: dockedLeftCount > 0 ? '#EDE9EB' : 'transparent' }}>
+          {columnNodes('left')}
+        </div>
+        )}
         <div id="background" className={tonePickerBusy && selectedTool.name === "Tone Picker" ? "tone-picker-busy" : undefined} style={{ position: 'relative', display: 'flex', justifyContent: 'center', flexGrow: 4, cursor: cursor }}
           onMouseDown={(e) => {
             // Deselect if we are clicking a div with id "background" or "mainTextField"
@@ -275,13 +315,10 @@ export default function TextoshopInterface(props: { children?: React.ReactNode }
           </Dropdown>}
 
         </div>
-        {!disableTools && <Toolbar />}
 
-        <div style={{ position: 'absolute', right: 0, top: 0, paddingTop: 20 + topOffset, paddingRight: 20, paddingBottom: 20, display: 'flex', flexDirection: 'column', gap: 20, height: '100vh' }}>
-          {!disableTonePicker && <TonePicker />}
-          {!disableTools && <SmudgePanel />}
-          {!disableLayers && <LayerManager />}
-          {!disableTools && <HistoryPanel style={{ flex: '1 1 0', minHeight: 150 }} />}
+        {/* 右侧停靠栏：整列不滚动，窗口放不下时各自压缩、内容在窗口内滚动 */}
+        <div id="dock-right" className="panel-scroll" style={{ position: 'absolute', right: 0, top: 0, padding: '6px 0', paddingTop: topOffset + 6, width: dockWidth.right, display: 'flex', flexDirection: 'column', gap: 6, height: '100vh', boxSizing: 'border-box', overflow: 'hidden', zIndex: 40, background: '#EDE9EB' }}>
+          {columnNodes('right')}
         </div>
       </div>
     </>

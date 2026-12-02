@@ -13,11 +13,6 @@ export class PastTenseChangerTool extends LocalWithGlobalImpactTool {
         return <MdOutlineTextRotationNone style={{transform: "scaleX(-1)"}} />;
     }
 
-    // 单复数与时态属于英文语法，中文正文里停用
-    supportsMostlyHanText() : boolean {
-        return false;
-    }
-
     getIconHotspot(): { x: number; y: number; } {
         return { x: 8, y: 8 };
     }
@@ -40,11 +35,6 @@ export class PresentTenseChangerTool extends LocalWithGlobalImpactTool {
         return <MdOutlineTextRotateVertical style={{transform: "scaleX(-1)"}} />;
     }
 
-    // 单复数与时态属于英文语法，中文正文里停用
-    supportsMostlyHanText() : boolean {
-        return false;
-    }
-
     getIconHotspot(): { x: number; y: number; } {
         return { x: 8, y: 8 };
     }
@@ -65,11 +55,6 @@ export class FutureTenseChangerTool extends LocalWithGlobalImpactTool {
 
     getIcon() : React.ReactElement {
         return <MdOutlineTextRotationNone />;
-    }
-
-    // 单复数与时态属于英文语法，中文正文里停用
-    supportsMostlyHanText() : boolean {
-        return false;
     }
 
     getIconHotspot(): { x: number; y: number; } {

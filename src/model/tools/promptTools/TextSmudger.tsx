@@ -5,7 +5,7 @@ import { TextUtils } from "../../utils/TextUtils";
 import { PromptTool } from "./PromptTool";
 
 // 前后文各取的字符数，供模型判断改写结果能否与原文连贯
-const CONTEXT_CHARS = 300;
+export const CONTEXT_CHARS = 300;
 
 // 强度 0 到 100，按区间给出改写幅度说明
 const STRENGTH_LEVELS: { max: number, instruction: string }[] = [
